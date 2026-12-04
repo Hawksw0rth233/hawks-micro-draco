@@ -340,7 +340,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
     {
         ["en"] = new()
         {
-            Name = "Micro Draco 7.62x39" + (gold ? " (Gold)" : ""),
+            Name = "Century Arms Micro Draco 7.62x39 assault rifle" + (gold ? " (Gold)" : ""),
             ShortName = gold ? "Micro Draco (Gold)" : "Micro Draco",
             Description = "Built in Romania, the MICRO DRACO Pistol is chambered in 7.62x39mm. " +
                 "It is the smallest AK in the Century Arms lineup, with a 6.25-inch barrel, wooden handguards and an unloaded weight of 4.85 pounds. " +
@@ -349,7 +349,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
         },
         ["ch"] = new()
         {
-            Name = "Micro Draco 7.62×39" + (gold ? "（金色）" : ""),
+            Name = "Century Arms Micro Draco 7.62×39 突击步枪" + (gold ? "（金色）" : ""),
             ShortName = gold ? "Micro Draco（金色）" : "Micro Draco",
             Description = "Micro Draco 手枪产自罗马尼亚，使用 7.62×39 毫米弹药。它是 Century Arms 旗下最小的 AK 型号，" +
                 "配备 6.25 英寸枪管和木制护木，空枪重 4.85 磅。原品随附一个 30 发 US Palm 弹匣。" +
@@ -357,7 +357,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
         },
         ["jp"] = new()
         {
-            Name = "Micro Draco 7.62×39" + (gold ? "（ゴールド）" : ""),
+            Name = "Century Arms Micro Draco 7.62×39 アサルトライフル" + (gold ? "（ゴールド）" : ""),
             ShortName = gold ? "Micro Draco（ゴールド）" : "Micro Draco",
             Description = "ルーマニア製のMicro Dracoピストルは、7.62×39 mm弾を使用する。Century ArmsのAKシリーズで最も小型のモデルで、" +
                 "6.25インチの銃身と木製ハンドガードを備え、未装填時の重量は4.85ポンド。実製品にはUS Palm製の30連マガジンが付属する。" +
