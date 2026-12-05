@@ -5,6 +5,20 @@ namespace Hawks.MicroDraco;
 
 internal static class DracoSlots
 {
+    // Keep the stock categories and prices when another mod removes a donor from the handbook.
+    internal static (MongoId Category, double Price) StockHandbook(MongoId id) => id.ToString() switch
+    {
+        "5ac66d725acfc43b321d4b60" => ("5b5f78fc86f77409407a7f90", 39912), // AK-104
+        "57e3dba62459770f0c32322b" => ("5b5f761f86f774094242f1a1", 739),
+        "57dc32dc245977596d4ef3d3" => ("5b5f75e486f77447ec5d7712", 698),
+        "57dc334d245977597164366f" => ("5b5f764186f77447ec5d7714", 1198),
+        "5ac72e895acfc43b321d4bd5" => ("5b5f724c86f774093f2ecf15", 600),
+        "5cf54404d7f00c108840b2ef" => ("5b5f761f86f774094242f1a1", 4750),
+        "59d625f086f774661516605d" => ("5b5f754a86f774094242f19b", 1763),
+        "59d6272486f77466146386ff" => ("5b5f754a86f774094242f19b", 3183),
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown Draco handbook donor."),
+    };
+
     // SPT 4.1.6 compatibility used when a mod removes or empties the original slot.
     internal static Slot Magazine() => new()
     {

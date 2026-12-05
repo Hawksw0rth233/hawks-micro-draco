@@ -70,8 +70,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
     private void RegisterWeapon(Variant variant)
     {
         var donor = templates.Items[Donor];
-        var handbook = templates.Handbook.Items.Single(item => item.Id == Donor);
-        double bodyPrice = handbook.Price ?? throw new InvalidDataException("Missing AK donor handbook price.");
+        var (handbookCategory, bodyPrice) = GetDonorHandbook(Donor);
         if (variant.Gold)
             bodyPrice *= GoldPriceMultiplier;
         var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
@@ -80,7 +79,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
             NewId = variant.Id,
             NewItemName = $"weapon_hawks_{variant.Asset}_762x39",
             ParentId = donor.Parent,
-            HandbookParentId = handbook.ParentId,
+            HandbookParentId = handbookCategory,
             HandbookPriceRoubles = bodyPrice,
             FleaPriceRoubles = bodyPrice,
             Locales = Locales(variant.Gold),
@@ -93,7 +92,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
         if (variant.Gold)
             weapon.BackgroundColor = "violet";
         var magazineSlot = FindSlot(Donor, "mod_magazine") ?? DracoSlots.Magazine();
-        var magazineFilter = magazineSlot.Properties!.Filters!.First();
+        var magazineFilter = magazineSlot.Properties!.Filters!.First(filter => filter?.Filter is { Count: > 0 });
         var magazines = CollectAllowed([magazineSlot]);
         magazines.UnionWith([FactoryMagazine, Ak55, GoldMagazine]);
         weapon.Slots =
@@ -131,8 +130,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
     private void RegisterPart(Part part)
     {
         var source = templates.Items[part.Donor];
-        var handbook = templates.Handbook.Items.Single(item => item.Id == part.Donor);
-        var handbookPrice = handbook.Price ?? 0;
+        var (handbookCategory, handbookPrice) = GetDonorHandbook(part.Donor);
         // MG-47 and AK55 have stock flea values. The other gold parts follow
         // the prices of their non-gold Draco equivalents.
         var fleaPrice = part.PreserveAttributes ? templates.Prices.GetValueOrDefault(part.Donor, handbookPrice) : handbookPrice;
@@ -143,7 +141,7 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
             NewId = part.Id,
             NewItemName = $"hawks_draco_{part.Asset}",
             ParentId = source.Parent,
-            HandbookParentId = handbook.ParentId,
+            HandbookParentId = handbookCategory,
             HandbookPriceRoubles = handbookPrice * priceMultiplier,
             FleaPriceRoubles = fleaPrice * priceMultiplier,
             Locales = PartLocales(part),
@@ -181,6 +179,8 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
                 _ => throw new InvalidOperationException(part.Slot),
             };
             var source = donors[0];
+            var filters = source.Properties!.Filters!;
+            var sourceFilter = filters.FirstOrDefault(filter => filter?.Filter is { Count: > 0 }) ?? filters.First();
             var allowed = Parts.Where(other => other.Slot == part.Slot).Select(other => other.Id).ToHashSet();
             if (part.Slot is not ("mod_reciever" or "mod_handguard"))
                 allowed.UnionWith(CollectAllowed(donors));
@@ -188,18 +188,26 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
             {
                 Id = $"f622964c9801ad8d687239{variant.SlotGroup}{index}",
                 Parent = variant.Id,
-                Properties = source.Properties! with { Filters = [source.Properties.Filters!.First() with { Filter = allowed }] },
+                Properties = source.Properties with { Filters = [sourceFilter with { Filter = allowed }] },
             };
         }
     }
 
     private Slot? FindSlot(MongoId item, string name) =>
         templates.Items.GetValueOrDefault(item)?.Properties?.Slots?.FirstOrDefault(slot =>
-            slot.Name == name && slot.Properties?.Filters?.FirstOrDefault()?.Filter is { Count: > 0 });
+            slot?.Name == name && slot.Properties?.Filters?.Any(filter => filter?.Filter is { Count: > 0 }) == true);
 
     private static HashSet<MongoId> CollectAllowed(IEnumerable<Slot> slots) =>
         slots.SelectMany(slot => slot.Properties?.Filters ?? [])
-            .SelectMany(filter => filter.Filter ?? []).ToHashSet();
+            .SelectMany(filter => filter?.Filter ?? []).ToHashSet();
+
+    private (MongoId Category, double Price) GetDonorHandbook(MongoId id)
+    {
+        var entry = templates.Handbook.Items.FirstOrDefault(item => item.Id == id && item.Price is > 0);
+        return entry is { ParentId: { } category, Price: { } price }
+            ? (category, price)
+            : DracoSlots.StockHandbook(id);
+    }
 
     private void AddGoldDisplayItems()
     {
@@ -224,8 +232,9 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
         foreach (var variant in Variants)
         {
             var bodyPrice = templates.Handbook.Items.Single(item => item.Id == variant.Id).Price ?? 0;
-            double magazinePrice = templates.Handbook.Items.Single(row => row.Id == variant.Magazine).Price
-                ?? throw new InvalidDataException("Missing factory magazine handbook price.");
+            double magazinePrice = variant.Gold
+                ? templates.Handbook.Items.Single(row => row.Id == GoldMagazine).Price!.Value
+                : GetDonorHandbook(FactoryMagazine).Price;
             assort.Items.Add(new Item
             {
                 Id = variant.Offer, Template = variant.Id, ParentId = "hideout", SlotId = "hideout",
