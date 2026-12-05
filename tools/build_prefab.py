@@ -13,7 +13,7 @@ from UnityPy.streams import EndianBinaryReader
 
 
 from draco_animation import translate_positions
-from draco_layout import (ATTACHMENTS, BARE_MUZZLE, GOLD_ATTACHMENTS, GOLD_FINISHES, IRON_SIGHT_CAMERA_RISE,
+from draco_layout import (ATTACHMENTS, BARE_MUZZLE, FRONT_SIGHT, GOLD_ATTACHMENTS, GOLD_FINISHES, IRON_SIGHT_CAMERA_RISE,
                           MAGAZINE_SEAT_DELTA, MATERIALS, MODEL_ORIGIN, REAR_SIGHT, gold_attachment_material, offset)
 
 
@@ -269,8 +269,9 @@ def fit_model(file, assets, assets_id, project, gold=False):
         elif name == 'aim_camera':
             t['m_LocalPosition'].update(x=REAR_SIGHT[0], z=offset(REAR_SIGHT)[2] + IRON_SIGHT_CAMERA_RISE)
         elif name == 'mod_align_front':
-            # The stock ADS solver aligns the camera to the line through both sight markers.
-            t['m_LocalPosition']['z'] += IRON_SIGHT_CAMERA_RISE
+            x, y, z = offset(FRONT_SIGHT)
+            # Both sight markers use the same ADS rise so the iron-sight line stays level.
+            t['m_LocalPosition'] = axes((x, y, z + IRON_SIGHT_CAMERA_RISE))
         elif name == 'fireport':
             t['m_LocalPosition'] = axes(offset(BARE_MUZZLE))
         elif name == 'muzzleflash_000' and names[file.objects[t['m_Father']['m_PathID']].read_typetree()['m_GameObject']['m_PathID']] == 'weapon':

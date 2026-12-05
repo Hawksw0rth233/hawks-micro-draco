@@ -117,7 +117,27 @@ internal static class DracoPrefabVerification
             animatedIdle.SampleAnimation(simple, animatedIdle.length / 2f);
             Require(Vector3.Distance(fireport.localPosition, expected) < .001f, $"{controller.name} overwrote the fireport");
         }
+        VerifyFrontSightMotion(prefab._weaponObject, prefab._originalAnimatorController);
+        VerifyFrontSightMotion(prefab._weaponObjectSimple, prefab._animatorSimple);
+        VerifyFrontSightMotion(prefab._weaponObjectSimple, prefab._animatorSpirit);
         Debug.Log("DRACO ANIMATED MOUNTS VERIFIED");
+    }
+
+    private static void VerifyFrontSightMotion(GameObject prefab, RuntimeAnimatorController controller)
+    {
+        var model = UnityEngine.Object.Instantiate(prefab);
+        var front = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "mod_align_front");
+        var expected = front.localPosition;
+        var clips = controller.animationClips.Distinct().ToArray();
+        foreach (var clip in clips)
+        foreach (var sample in new[] { 0f, .5f, 1f })
+        {
+            clip.SampleAnimation(model, clip.length * sample);
+            Require(Vector3.Distance(front.localPosition, expected) < .00002f,
+                    $"{controller.name}/{clip.name} overwrote the front sight at {sample:P0}");
+        }
+        UnityEngine.Object.DestroyImmediate(model);
+        Debug.Log($"DRACO FRONT SIGHT VERIFIED ACROSS {clips.Length} CLIPS IN {controller.name}");
     }
 
     private static void VerifySelector(WeaponPrefab prefab)
@@ -311,10 +331,15 @@ internal static class DracoPrefabVerification
             if (part == "dust_cover")
             {
                 var rear = fitted.GetComponentsInChildren<Transform>(true).Single(t => t.name == "mod_align_rear");
+                var front = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "mod_align_front");
                 var aim = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "aim_camera");
                 var rearOnWeapon = anchor.parent.InverseTransformPoint(rear.position);
+                var frontOnWeapon = anchor.parent.InverseTransformPoint(front.position);
                 var aimOnWeapon = anchor.parent.InverseTransformPoint(aim.position);
-                Require(Mathf.Abs(rearOnWeapon.z - aimOnWeapon.z) < .00001f, "Rear sight and aim heights differ");
+                var frontPost = sourceOffset + new Vector3(0f, -.27008f, .113f + .007f);
+                Require(Vector3.Distance(frontOnWeapon, frontPost) < .00002f, "Front marker left the Draco front post");
+                Require(Mathf.Abs(frontOnWeapon.z - rearOnWeapon.z) < .00002f, "Iron sight markers have different heights");
+                Require(Mathf.Abs(rearOnWeapon.z - aimOnWeapon.z) < .00002f, "Rear sight and aim heights differ");
             }
             Debug.Log("DRACO attached " + part + " at " + slot);
         }

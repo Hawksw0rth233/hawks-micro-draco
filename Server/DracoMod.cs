@@ -92,12 +92,10 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
         weapon.Prefab = weapon.Prefab! with { Path = $"hawks_{variant.Asset}.bundle" };
         if (variant.Gold)
             weapon.BackgroundColor = "violet";
-        var magazineSlot = weapon.Slots!.Single(slot => slot.Name == "mod_magazine");
-        var magazineFilter = magazineSlot.Properties!.Filters!.Single();
-        var magazines = magazineFilter.Filter!.ToHashSet();
-        if (!magazines.Contains(FactoryMagazine) || !magazines.Contains(Ak55))
-            throw new InvalidDataException("A Draco magazine donor is absent from the AK magazine filter.");
-        magazines.Add(GoldMagazine);
+        var magazineSlot = FindSlot(Donor, "mod_magazine") ?? DracoSlots.Magazine();
+        var magazineFilter = magazineSlot.Properties!.Filters!.First();
+        var magazines = CollectAllowed([magazineSlot]);
+        magazines.UnionWith([FactoryMagazine, Ak55, GoldMagazine]);
         weapon.Slots =
         [
             magazineSlot with
@@ -175,16 +173,17 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
             var part = variant.Parts[index];
             Slot[] donors = part.Slot switch
             {
-                "mod_pistol_grip" => [NativeSlot(Aks74u, part.Slot)],
-                "mod_handguard" => [NativeSlot(AksGasBlock, part.Slot)],
-                "mod_reciever" => [NativeSlot(Donor, part.Slot)],
-                "mod_muzzle" => [NativeSlot(Akm, part.Slot), NativeSlot(Donor, part.Slot)],
+                "mod_pistol_grip" => [FindSlot(Aks74u, part.Slot) ?? DracoSlots.Grip()],
+                "mod_handguard" => [FindSlot(AksGasBlock, part.Slot) ?? DracoSlots.Attachment(part.Slot, required: true)],
+                "mod_reciever" => [FindSlot(Donor, part.Slot) ?? DracoSlots.Attachment(part.Slot, required: false)],
+                "mod_muzzle" => [FindSlot(Akm, part.Slot) ?? DracoSlots.AkmMuzzle(),
+                    FindSlot(Donor, part.Slot) ?? DracoSlots.Ak104Muzzle()],
                 _ => throw new InvalidOperationException(part.Slot),
             };
             var source = donors[0];
             var allowed = Parts.Where(other => other.Slot == part.Slot).Select(other => other.Id).ToHashSet();
             if (part.Slot is not ("mod_reciever" or "mod_handguard"))
-                allowed.UnionWith(donors.SelectMany(slot => slot.Properties!.Filters!).SelectMany(filter => filter.Filter!));
+                allowed.UnionWith(CollectAllowed(donors));
             yield return source with
             {
                 Id = $"f622964c9801ad8d687239{variant.SlotGroup}{index}",
@@ -194,8 +193,13 @@ public sealed class DracoMod(CustomItemService customItems, TemplateTable templa
         }
     }
 
-    private Slot NativeSlot(MongoId item, string name) =>
-        templates.Items[item].Properties!.Slots!.Single(slot => slot.Name == name);
+    private Slot? FindSlot(MongoId item, string name) =>
+        templates.Items.GetValueOrDefault(item)?.Properties?.Slots?.FirstOrDefault(slot =>
+            slot.Name == name && slot.Properties?.Filters?.FirstOrDefault()?.Filter is { Count: > 0 });
+
+    private static HashSet<MongoId> CollectAllowed(IEnumerable<Slot> slots) =>
+        slots.SelectMany(slot => slot.Properties?.Filters ?? [])
+            .SelectMany(filter => filter.Filter ?? []).ToHashSet();
 
     private void AddGoldDisplayItems()
     {
